@@ -1,0 +1,159 @@
+// CRM Schema for a clean, beginner-friendly CRM application
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Organization/Team management
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  domain      String?  @unique
+  logo        String?
+  theme       String?  @default("light")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  users       User[]
+  clients     Client[]
+  products    InternalProduct[]
+  updates     Update[]
+  invitations Invitation[]
+}
+
+// User accounts with roles
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  avatar         String?
+  role           UserRole @default(MEMBER)
+  passwordHash   String
+  isActive       Boolean  @default(true)
+  lastLoginAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  // Foreign keys
+  organizationId String
+  
+  // Relations
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  updates        Update[]
+  createdClients Client[]     @relation("ClientCreator")
+}
+
+// Client management
+model Client {
+  id          String       @id @default(cuid())
+  name        String
+  email       String?
+  phone       String?
+  company     String?
+  status      ClientStatus @default(LEAD)
+  value       Float?        // Deal value
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  
+  // Foreign keys
+  organizationId String
+  createdBy     String?
+  
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creator      User?       @relation("ClientCreator", fields: [createdBy], references: [id])
+  updates      Update[]
+}
+
+// Internal products/services
+model InternalProduct {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  price          Float?
+  category       String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  // Foreign keys
+  organizationId String
+  
+  // Relations
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// Updates/Activity feed
+model Update {
+  id          String     @id @default(cuid())
+  title       String
+  content     String
+  type        UpdateType @default(GENERAL)
+  isPublic    Boolean    @default(true) // Visible to all team members
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  // Foreign keys
+  organizationId String
+  authorId      String
+  clientId      String?
+  
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  author       User        @relation(fields: [authorId], references: [id])
+  client       Client?     @relation(fields: [clientId], references: [id])
+}
+
+// Team invitations
+model Invitation {
+  id           String           @id @default(cuid())
+  email        String
+  role         UserRole         @default(MEMBER)
+  token        String           @unique
+  status       InvitationStatus @default(PENDING)
+  expiresAt    DateTime
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  
+  // Foreign keys
+  organizationId String
+  
+  // Relations
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// Enums
+enum UserRole {
+  DIRECTOR
+  ADMIN
+  MEMBER
+}
+
+enum ClientStatus {
+  LEAD
+  ACTIVE
+  CHURNED
+  PROSPECT
+}
+
+enum UpdateType {
+  GENERAL
+  CLIENT_WIN
+  CLIENT_UPDATE
+  PRODUCT_LAUNCH
+  MILESTONE
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
